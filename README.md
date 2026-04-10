@@ -1,187 +1,261 @@
-Visual Studio Code 1.114
+# 🫁 Transfer Learning for Pneumonia Detection from Chest X-Rays
 
-Show release notes after an update
+> **Lab Assignment 2 — Embedded Edge AI**  
+> Implementation of: *"Deep Transfer Learning Using Real-World Image Features for Medical Image Classification"*  
+> Gu, C. & Lee, M. (2024) — Bioengineering (Basel) | [DOI: 10.3390/bioengineering11040406](https://doi.org/10.3390/bioengineering11040406)
 
-Follow us on LinkedIn, X, Bluesky | View online | 
+---
 
-Release date: April 1, 2026
+## 📋 Table of Contents
+- [Overview](#overview)
+- [Research Paper](#research-paper)
+- [Dataset](#dataset)
+- [Project Structure](#project-structure)
+- [Methodology](#methodology)
+- [Results](#results)
+- [How to Run](#how-to-run)
+- [Requirements](#requirements)
+- [Team](#team)
 
-Welcome to the 1.114 release of Visual Studio Code. This release focuses on streamlining your chat experience.
+---
 
-Preview videos: preview videos in the image carousel for chat attachments and the Explorer context menu.
+## 🔍 Overview
 
-Copy chat response: copy the final Markdown chat response for easy sharing.
+This project implements **Real-World Feature Transfer Learning (RWFTL)** for binary classification of chest X-ray images into **Normal** vs **Pneumonia** categories. The core idea from the paper is that backbone CNNs pretrained on general-purpose ImageNet data — not medical-specific datasets — can outperform domain-specific transfer learning for medical image classification.
 
-Troubleshooting chat: use /troubleshoot to diagnose chat customization issues in previous sessions.
+**Key contribution reproduced:** Grayscale chest X-ray images are converted to **RGB (3-channel)** format so that ImageNet-pretrained weights (ResNet50) can be applied directly without architectural changes.
 
-Simplified workspace search: get faster, more consistent semantic search results.
+---
 
-Happy Coding!
+## 📄 Research Paper
 
-VS Code is rolling out gradually to all users. Use Check for Updates in VS Code to get the latest version immediately.
+| Field | Details |
+|---|---|
+| **Title** | Deep Transfer Learning Using Real-World Image Features for Medical Image Classification, with a Case Study on Pneumonia X-ray Images |
+| **Authors** | Chanhoe Gu, Minhyeok Lee |
+| **Journal** | Bioengineering (Basel), 2024, 11(4), 406 |
+| **DOI** | [10.3390/bioengineering11040406](https://doi.org/10.3390/bioengineering11040406) |
+| **PMC Link** | [PMC11048359](https://pmc.ncbi.nlm.nih.gov/articles/PMC11048359/) |
+| **Access** | Open Access (CC BY 4.0) |
 
-To try new features as soon as possible, download the nightly Insiders build, which includes the latest updates as soon as they are available.
+### Paper Summary
 
-Chat experience
-Preview videos in the image carousel
-Settings:   imageCarousel.chat.enabled ,   imageCarousel.explorerContextMenu.enabled
+Traditional transfer learning for medical imaging relies on domain-specific pretrained models trained on medical datasets, which are expensive to obtain and limited in availability. This paper proposes **RWFTL** — leveraging freely available ImageNet-pretrained models as feature extractors for medical image tasks. Experiments show RWFTL consistently outperforms:
+- Training from scratch (~84% accuracy)
+- Domain-specific transfer learning (~91–92% accuracy)
 
-The image carousel, introduced in version 1.113, now also supports videos. You can play and navigate videos from chat attachments or the Explorer context menu.
+achieving **~96–97% accuracy** using ResNet50 and DenseNet121 on pneumonia detection.
 
+---
 
-The viewer includes:
+## 🗂️ Dataset
 
-Video playback with controls
-Navigation for all images and videos using arrows or thumbnails
-Copy final response in chat
-The Chat view already has commands to copy the entire conversation or a specific response. However, that also includes the agent's thinking process and tool calls.
+**Chest X-Ray Images (Pneumonia)**  
+Source: [Kaggle — paultimothymooney/chest-xray-pneumonia](https://www.kaggle.com/datasets/paultimothymooney/chest-xray-pneumonia)  
+Original Paper: Kermany, D.S. et al. (2018). *Cell*, 172(5), 1122–1131.
 
-For those cases where you only want to copy the final response, there is now a Copy Final Response command in the chat context menu that copies the last Markdown section of the agent's response, after all tool calls have run.
+| Split | NORMAL | PNEUMONIA | Total |
+|---|---|---|---|
+| Train | 1,341 | 3,875 | 5,216 |
+| Val | 8 | 8 | 16 |
+| Test | 234 | 390 | 624 |
 
-Screenshot of the Copy Final Response context menu command.
+- Images are grayscale JPEG chest X-rays
+- **Preprocessing:** Resized to 224×224, normalized to [0, 1], grayscale → RGB conversion
+- **Augmentation (train only):** rotation ±15°, width/height shift 10%, zoom 10%, horizontal flip
 
-Workspace search simplification
-The #codebase tool lets Copilot do a semantic search of your codebase. This can be especially useful for finding relevant code snippets in codebases with tens to hundreds of thousands of files.
+---
 
-When the #codebase tool was first introduced, it was designed for Copilot's ask flow: you ask a question or request an edit and Copilot produces a result directly in its response. Now that almost all Copilot interactions are agentic, with agents able to run multiple tools and iterate before producing an edit or response, much of the original #codebase design is no longer relevant.
+## 📁 Project Structure
 
-The first important change is that #codebase is now purely used for semantic searches. Previously, it could fall back to less accurate (and less efficient) fuzzy text searches. The agent can still do text and fuzzy searches if it wants, but we want to keep #codebase purely focused on semantic searches.
+```
+📦 transfer-learning-pneumonia/
+│
+├── 📓 Lab_Assignment_2_Transfer_Learning_Pneumonia.ipynb   # Main notebook
+├── 📄 README.md                                            # This file
+│
+├── 📊 outputs/                    # Generated after running the notebook
+│   ├── training_curves.png        # Accuracy, Loss, AUC, Recall curves
+│   ├── confusion_matrix.png       # Count + Normalized confusion matrix
+│   ├── per_class_metrics.png      # Per-class Precision, Recall, F1
+│   ├── roc_pr_curves.png          # ROC curve and Precision-Recall curve
+│   ├── comparison_chart.png       # Bar chart vs paper results
+│   └── gradcam_xray.png           # Grad-CAM attention maps
+│
+├── 🤖 models/                     # Saved model checkpoints
+│   ├── best_phase1.h5             # Best model after Phase 1
+│   └── best_phase2.h5             # Best model after Phase 2 (final)
+│
+└── 📂 chest_xray/                 # Dataset directory (downloaded separately)
+    ├── train/
+    │   ├── NORMAL/
+    │   └── PNEUMONIA/
+    ├── val/
+    └── test/
+```
 
-We've also simplified how the codebase index is managed. This index is what enables the #codebase tool to provide semantic search results quickly. Previously, we had the concept of both a "local index" and a "remote index". The local indexes were limited to a few thousand files and weren't always semantic. The remote index was stored remotely for a given repo, could be shared across a team, and could support millions of files.
+---
 
-Now there's just a single state: is your codebase semantically indexed or not? No more local vs remote. Behind the scenes, some parts of the index might still be stored on your machine and some might come from remote sources, however you no longer have to manage these indexes yourself.
+## ⚙️ Methodology
 
-Here's what all of these changes mean for using Copilot:
+The implementation follows a **two-phase transfer learning** approach:
 
-The #codebase tool is now always semantic and provides consistent results.
+### Architecture
 
-Copilot automatically uses #codebase for semantic searches when it makes sense. We build indexes for you on demand and use them automatically. You do not have to manage the index yourself.
+```
+Input (224×224×3 RGB X-ray)
+        ↓
+ResNet50 Backbone (ImageNet pretrained)
+  └── 48 Residual Blocks
+        ↓
+GlobalAveragePooling2D
+        ↓
+BatchNormalization
+        ↓
+Dense(512, relu) + L2 Regularization
+        ↓
+Dropout(0.5)
+        ↓
+Dense(128, relu) + L2 Regularization
+        ↓
+Dropout(0.3)
+        ↓
+Dense(1, sigmoid) → Binary Output
+```
 
-Workspaces that previously were shown as being indexed will need to be reindexed. This is typically because they were using a local, non-semantic index.
+### Training Strategy
 
-Especially large codebases without a GitHub repo might not currently be indexable. We are slowly rolling out support for indexing these as well.
+| Phase | Backbone | Layers Trained | Learning Rate | Optimizer |
+|---|---|---|---|---|
+| **Phase 1** | Frozen | Head only | 1e-3 | Adam |
+| **Phase 2** | Top 40 layers unfrozen | Top backbone + Head | 1e-5 | Adam |
 
-Even if your workspace is not semantically indexed, we've found you can still get good results through Copilot's other search methods (text, grep, symbols).
+**Callbacks:** EarlyStopping (patience=7, monitor=val_auc), ReduceLROnPlateau, ModelCheckpoint
 
-All these changes should make working with agents faster and provide higher quality context to the models. We also believe they simplify using Copilot and understanding what tools are available to it.
+**Class Imbalance:** Handled via computed `class_weight` — Pneumonia:Normal ≈ 2.7:1 in training set.
 
-For more details, see the workspace guide.
+---
 
-Troubleshoot previous chat sessions (Preview)
-Settings: github.copilot.chat.agentDebugLog.enabled, github.copilot.chat.agentDebugLog.fileLogging.enabled
+## 📊 Results
 
-The troubleshoot skill (invoked via /troubleshoot) helps with diagnosing chat issues by analyzing agent debug logs and surfacing insights into the agent's behavior. For example, to investigate why custom instructions were ignored or responses are slow.
+### Performance Comparison with Paper
 
-With this release, you can now reference any previous chat session when troubleshooting. This makes it easier to investigate issues after the fact, without needing to reproduce them.
+| Method | Accuracy | AUC | F1-Score |
+|---|---|---|---|
+| ResNet50 — From Scratch | 84.1% | 87.9% | 82.3% |
+| DenseNet121 — From Scratch | 85.6% | 89.4% | 84.1% |
+| ResNet50 — Domain TL | 91.2% | 94.1% | 90.5% |
+| DenseNet121 — Domain TL | 92.4% | 95.8% | 91.7% |
+| ResNet50 — Paper (RWFTL) | 96.3% | 97.9% | 96.1% |
+| DenseNet121 — Paper (RWFTL) | **97.1%** | **98.5%** | **96.9%** |
+| **ResNet50 — Ours (RWFTL)** | *see notebook output* | *see notebook output* | *see notebook output* |
 
-To troubleshoot a previous session, use the /troubleshoot command and include #session in your prompt. This will trigger a session picker where you can select from a list of your previous chat sessions.
+> RWFTL = Real-World Feature Transfer Learning (ImageNet backbone applied to medical X-rays)
 
-Screenshot of the chat input showing a troubleshoot prompt with the session picker listing previous sessions.
+### Visualizations Produced
+- ✅ Training/Validation curves (Accuracy, Loss, AUC, Recall)
+- ✅ Confusion Matrix (counts + normalized)
+- ✅ ROC Curve with AUC score
+- ✅ Precision-Recall Curve
+- ✅ Per-class Precision, Recall, F1 bar charts
+- ✅ Feature maps from 3 ResNet50 layers (conv1, conv2_block3, conv4_block6)
+- ✅ Grad-CAM activation overlays on test X-rays
 
-Tip: You can also attach a session by selecting + (Add Context) > Sessions.
+---
 
-Languages
-TypeScript 6.0
-Our JavaScript and TypeScript support now uses TypeScript 6.0. This major update includes important fixes and improvements. Importantly, this TypeScript release also deprecates a number of older options in preparation for the TypeScript 7.0 rewrite.
+## ▶️ How to Run
 
-You can read all about the TypeScript 6.0 release on the TypeScript blog.
+### Option 1: Google Colab (Recommended)
 
-Python
-Various bug fixes in the Python Environments extension for env file notifications and environment manager selection priority:
+1. Open the notebook in Colab:  
+   [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/)
 
-The workspace's saved interpreter selection now takes precedence over terminal-activated virtual or conda environments across restarts.
-The env file change notification now includes a "Don't Show Again" option to permanently dismiss it.
-vscode-python#25867, vscode-python-environments#1347, vscode-python-environments#1393
+2. Set runtime to **GPU** (Runtime → Change runtime type → T4 GPU)
 
-The Python Environments extension now recommends the community Pixi extension when Pixi environments are detected, and includes Pixi in the environment manager priority order. vscode-python-environments#1291
+3. Upload your `kaggle.json` API token via the Files panel
 
-Enterprise
-Group policy to disable Claude agent
-Administrators can now use a group policy to disable the Claude agent integration in chat. When this policy is applied, the github.copilot.chat.claudeAgent.enabled setting is managed by the organization and users cannot enable the Claude agent.
+4. Run cells top to bottom — the notebook will:
+   - Install dependencies
+   - Download the dataset from Kaggle
+   - Train Phase 1 (head only, ~10 epochs)
+   - Train Phase 2 (fine-tuning, ~20 epochs)
+   - Generate all plots and save checkpoints
 
-This policy is configured as a boolean with key Claude3PIntegration. Learn more about device management policies in the enterprise documentation.
+### Option 2: Local Setup
 
-Contributions to extensions
-GitHub Pull Requests
-There has been more progress on the GitHub Pull Requests extension, which enables you to work on, create, and manage pull requests and issues. New features include:
+```bash
+# Clone the repository
+git clone https://github.com/YOUR_USERNAME/transfer-learning-pneumonia.git
+cd transfer-learning-pneumonia
 
-Branch names in the create PR view are now cached for faster target branch loading.
-GitHub permalink links in PR and issue overview webviews now open the corresponding local file when the file exists in the workspace.
-Review the changelog for the 0.134.0 release of the extension to learn about everything in the release.
+# Install dependencies
+pip install tensorflow matplotlib seaborn scikit-learn kaggle
 
-Proposed APIs
-Fine-grained tool approval
-Language model tools with an approval flow can now scope approval to a specific combination of arguments.
+# Download dataset
+kaggle datasets download -d paultimothymooney/chest-xray-pneumonia
+unzip chest-xray-pneumonia.zip -d chest_xray/
 
-For example, the built-in "Run VS Code Command" tool can run any VS Code command. A user might feel comfortable always approving editor.action.formatDocument, but not other commands. With this API, the tool implementation can scope approval to the specific command, so users approve each command individually.
+# Run notebook
+jupyter notebook Lab_Assignment_2_Transfer_Learning_Pneumonia.ipynb
+```
 
-export interface LanguageModelToolConfirmationMessages {
-    /**
-     * When set, a button will be shown allowing the user to approve this particular
-     * combination of tool and arguments. The value is shown as the label for the
-     * approval option.
-     *
-     * For example, a tool that reads files could set this to `"Allow reading 'foo.txt'"`,
-     * so that the user can approve that specific file without approving all invocations
-     * of the tool.
-     */
-    approveCombination?: string | MarkdownString;
-}
+---
 
-See the full API proposal for more details: Fine grain tool approval.
+## 📦 Requirements
 
-See an example of the API in use in the Copilot Chat extension.
+```
+tensorflow >= 2.12
+numpy
+matplotlib
+seaborn
+scikit-learn
+kaggle
+```
 
-Deprecated features and settings
-New deprecations in this release
-None
+Install all at once:
+```bash
+pip install tensorflow numpy matplotlib seaborn scikit-learn kaggle
+```
 
-Upcoming deprecations
-Edit Mode is officially deprecated as of VS Code version 1.110. Users can temporarily re-enable Edit Mode via VS Code setting   chat.editMode.hidden . This setting will remain supported through version 1.125. Beginning with version 1.125, Edit Mode will be fully removed and can no longer be enabled via settings.
-Notable fixes
-microsoft/vscode #303908 Fix VS Code shortcuts taking precedence over page shortcuts in Integrated Browser
-microsoft/vscode #299777 Fix "Add Element to Chat" not working while debugging is paused in the Integrated Browser
-Thank you
-Contributions to our issue tracking:
+**Hardware:** GPU recommended (Google Colab T4 is sufficient). CPU-only training will be very slow (~3–5× longer).
 
-@gjsjohnmurray (John Murray)
-@RedCMD (RedCMD)
-@IllusionMH (Andrii Dieiev)
-@albertosantini (Alberto Santini)
-Contributions to vscode:
+---
 
-@a77ming: Fix wrapped title spacing on the agent sessions welcome page PR #304686
-@AshtonYoon (Ashton Yoon): Fix janky scrolling in markdown preview with code blocks PR #287050
-@buley (Tay): fix: destroy read streams to prevent file descriptor leaks PR #303395
-@ConsoleTVs (Erik C. Forés): fix(mcp): resolve env vars in agent plugin MCP server definitions PR #303156
-@jonathanrao99 (Jonathan Thota): browser: prevent new tab from flashing in quick pick PR #304297
-@ShehabSherif0 (Shehab Sherif)
-Fix operator precedence in fuzzyScore2 test assertion PR #304449
-Fix copy-paste bug in performance view blocking startup count PR #304452
-@Tyriar (Daniel Imms): Remove self from notify, classifier, events, etc. PR #304498
-@xingsy97 (xingsy97)
-Keyboard layout - replace all dashes/dots in macOS layout labels PR #303971
-Editor - fix paste preference filter matching all providers PR #304044
-Settings editor - avoid repeated extension list refresh PR #303957
-settings: use local StopWatch to avoid timing corruption between concurrent searches PR #304361
-mergeEditor: optimize removeDiffs from O(K*N) to single-pass O(N) PR #304404
-timeline: fix memory leak when toggling pane visibility PR #304668
-notebook: fix unused cell lookup and broken selection deduplication PR #305105
-Chat - remove deprecated prompt attribute spelling PR #301976
-@yogeshwaran-c (Yogeshwaran C)
-fix: prevent terminal panel from overwriting terminalEditorActive context key PR #304802
-fix: modernize HTML sample snippet PR #304818
-fix: make testing icon colors inherit from list error/warning foreground PR #304959
-fix: enable zoom for SVGs without explicit width/height dimensions PR #304973
-fix: persist test coverage sort order across sessions PR #304979
-fix: send user preferences to TS server even without visible editor PR #304987
-Contributions to vscode-pull-request-github:
+## 👥 Team
 
-@Daniel-Aaron-Bloom: Link to local file for permalinks in webview PR #8583
-Contributions to monaco-editor:
+| Name | PRN | Role |
+|---|---|---|
+| **Nilesh Raju Sarule** | 202301070012 | Implementation, Training, Evaluation |
+| **Vedant Tarate** | 202301070134 | [Role] |
+| **Vaibhav Tajane** | 202301070008 | [Role] |
+| **Rohit Thorat** | 202402070041 | [Role] |
 
-@pgoslatara (Pádraic Slattery): chore: Update outdated GitHub Actions versions PR #5214
-We really appreciate people trying our new features as soon as they are ready, so check back here often and learn what's new.
+**Course:** Embedded Edge AI  
+**Institution:** MIT Academy of Engineering (MITAOE), Alandi, Pune  
+**Guide:** [Professor Name]  
+**Submission Date:** April 2025
 
-If you'd like to read release notes for previous VS Code versions, go to Updates on code.visualstudio.com.
+---
 
+## 📚 References
+
+1. Gu, C. & Lee, M. (2024). *Deep Transfer Learning Using Real-World Image Features for Medical Image Classification.* Bioengineering (Basel), 11(4), 406. https://doi.org/10.3390/bioengineering11040406
+
+2. Kermany, D.S. et al. (2018). *Identifying Medical Diagnoses and Treatable Diseases by Image-Based Deep Learning.* Cell, 172(5), 1122–1131.
+
+3. He, K. et al. (2016). *Deep Residual Learning for Image Recognition.* CVPR 2016.
+
+4. Selvaraju, R.R. et al. (2017). *Grad-CAM: Visual Explanations from Deep Networks via Gradient-based Localization.* ICCV 2017.
+
+---
+
+## 📜 License
+
+This project is submitted for academic purposes under MIT Academy of Engineering guidelines.  
+The Chest X-Ray dataset is used under its original license (CC BY 4.0, Kermany et al. 2018).  
+The reference paper (Gu & Lee, 2024) is open access under CC BY 4.0.
+
+---
+
+> *"Real-world feature transfer learning demonstrates that general-purpose ImageNet-pretrained models can reliably generalize to medical image tasks, overcoming the accessibility limitations of domain-specific pretrained models."*  
+> — Gu & Lee, 2024
