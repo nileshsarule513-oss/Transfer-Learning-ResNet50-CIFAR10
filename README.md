@@ -1,8 +1,7 @@
-# 🫁 Transfer Learning for Pneumonia Detection from Chest X-Rays
+# 🖼️ Transfer Learning for Image Classification using ResNet50
 
-> **Lab Assignment 2 — Embedded Edge AI**  
-> Implementation of: *"Deep Transfer Learning Using Real-World Image Features for Medical Image Classification"*  
-> Gu, C. & Lee, M. (2024) — Bioengineering (Basel) | [DOI: 10.3390/bioengineering11040406](https://doi.org/10.3390/bioengineering11040406)
+> **Lab Assignment 2 — Deep Learning Lab (MDM)**  
+> Implementation of Transfer Learning with ResNet50 on CIFAR-10 Dataset
 
 ---
 
@@ -21,9 +20,7 @@
 
 ## 🔍 Overview
 
-This project implements **Real-World Feature Transfer Learning (RWFTL)** for binary classification of chest X-ray images into **Normal** vs **Pneumonia** categories. The core idea from the paper is that backbone CNNs pretrained on general-purpose ImageNet data — not medical-specific datasets — can outperform domain-specific transfer learning for medical image classification.
-
-**Key contribution reproduced:** Grayscale chest X-ray images are converted to **RGB (3-channel)** format so that ImageNet-pretrained weights (ResNet50) can be applied directly without architectural changes.
+This project implements **Transfer Learning** using a pre-trained **ResNet50** model (ImageNet weights) for multi-class image classification on the **CIFAR-10** dataset. The backbone is frozen and a custom classification head is trained on top.
 
 ---
 
@@ -31,172 +28,144 @@ This project implements **Real-World Feature Transfer Learning (RWFTL)** for bin
 
 | Field | Details |
 |---|---|
-| **Title** | Deep Transfer Learning Using Real-World Image Features for Medical Image Classification, with a Case Study on Pneumonia X-ray Images |
-| **Authors** | Chanhoe Gu, Minhyeok Lee |
-| **Journal** | Bioengineering (Basel), 2024, 11(4), 406 |
-| **DOI** | [10.3390/bioengineering11040406](https://doi.org/10.3390/bioengineering11040406) |
-| **PMC Link** | [PMC11048359](https://pmc.ncbi.nlm.nih.gov/articles/PMC11048359/) |
-| **Access** | Open Access (CC BY 4.0) |
-
-### Paper Summary
-
-Traditional transfer learning for medical imaging relies on domain-specific pretrained models trained on medical datasets, which are expensive to obtain and limited in availability. This paper proposes **RWFTL** — leveraging freely available ImageNet-pretrained models as feature extractors for medical image tasks. Experiments show RWFTL consistently outperforms:
-- Training from scratch (~84% accuracy)
-- Domain-specific transfer learning (~91–92% accuracy)
-
-achieving **~96–97% accuracy** using ResNet50 and DenseNet121 on pneumonia detection.
+| **Title** | Transfer Learning Using Deep Convolutional Neural Networks for Image Classification |
+| **Model Used** | ResNet50 |
+| **Technique** | Transfer Learning + Fine-Tuning |
 
 ---
 
 ## 🗂️ Dataset
 
-**Chest X-Ray Images (Pneumonia)**  
-Source: [Kaggle — paultimothymooney/chest-xray-pneumonia](https://www.kaggle.com/datasets/paultimothymooney/chest-xray-pneumonia)  
-Original Paper: Kermany, D.S. et al. (2018). *Cell*, 172(5), 1122–1131.
+**Dataset:** CIFAR-10  
+**Source:** Keras Built-in — `tf.keras.datasets.cifar10`
 
-| Split | NORMAL | PNEUMONIA | Total |
-|---|---|---|---|
-| Train | 1,341 | 3,875 | 5,216 |
-| Val | 8 | 8 | 16 |
-| Test | 234 | 390 | 624 |
+| Property | Details |
+|---|---|
+| Total Images | 60,000 |
+| Classes | 10 (airplane, car, bird, cat, deer, dog, frog, horse, ship, truck) |
+| Original Size | 32×32 pixels |
+| Resized To | 128×128 pixels |
+| Training Subset | 10,000 images |
+| Validation Split | 2,000 images |
+| Test Set | 10,000 images |
 
-- Images are grayscale JPEG chest X-rays
-- **Preprocessing:** Resized to 224×224, normalized to [0, 1], grayscale → RGB conversion
-- **Augmentation (train only):** rotation ±15°, width/height shift 10%, zoom 10%, horizontal flip
+**Preprocessing:** Normalized to [0,1], resized to 128×128, train/val split applied.
 
 ---
 
 ## 📁 Project Structure
 
 ```
-📦 transfer-learning-pneumonia/
+📦 transfer-learning-resnet50-cifar10/
 │
-├── 📓 Lab_Assignment_2_Transfer_Learning_Pneumonia.ipynb   # Main notebook
-├── 📄 README.md                                            # This file
+├── 📓 Lab_Assignment_2_Transfer_Learning.ipynb
+├── 📄 README.md
 │
-├── 📊 outputs/                    # Generated after running the notebook
-│   ├── training_curves.png        # Accuracy, Loss, AUC, Recall curves
-│   ├── confusion_matrix.png       # Count + Normalized confusion matrix
-│   ├── per_class_metrics.png      # Per-class Precision, Recall, F1
-│   ├── roc_pr_curves.png          # ROC curve and Precision-Recall curve
-│   ├── comparison_chart.png       # Bar chart vs paper results
-│   └── gradcam_xray.png           # Grad-CAM attention maps
-│
-├── 🤖 models/                     # Saved model checkpoints
-│   ├── best_phase1.h5             # Best model after Phase 1
-│   └── best_phase2.h5             # Best model after Phase 2 (final)
-│
-└── 📂 chest_xray/                 # Dataset directory (downloaded separately)
-    ├── train/
-    │   ├── NORMAL/
-    │   └── PNEUMONIA/
-    ├── val/
-    └── test/
+└── 📊 outputs/
+    ├── accuracy_plot.png
+    ├── loss_plot.png
+    └── confusion_matrix.png
 ```
 
 ---
 
 ## ⚙️ Methodology
 
-The implementation follows a **two-phase transfer learning** approach:
-
 ### Architecture
 
 ```
-Input (224×224×3 RGB X-ray)
+Input (128×128×3)
         ↓
-ResNet50 Backbone (ImageNet pretrained)
-  └── 48 Residual Blocks
+ResNet50 Backbone (ImageNet, FROZEN)
         ↓
 GlobalAveragePooling2D
         ↓
-BatchNormalization
-        ↓
-Dense(512, relu) + L2 Regularization
+Dense(128, relu)
         ↓
 Dropout(0.5)
         ↓
-Dense(128, relu) + L2 Regularization
-        ↓
-Dropout(0.3)
-        ↓
-Dense(1, sigmoid) → Binary Output
+Dense(10, softmax)
 ```
 
-### Training Strategy
+### Hyperparameters
 
-| Phase | Backbone | Layers Trained | Learning Rate | Optimizer |
-|---|---|---|---|---|
-| **Phase 1** | Frozen | Head only | 1e-3 | Adam |
-| **Phase 2** | Top 40 layers unfrozen | Top backbone + Head | 1e-5 | Adam |
-
-**Callbacks:** EarlyStopping (patience=7, monitor=val_auc), ReduceLROnPlateau, ModelCheckpoint
-
-**Class Imbalance:** Handled via computed `class_weight` — Pneumonia:Normal ≈ 2.7:1 in training set.
+| Parameter | Value |
+|---|---|
+| Image Size | 128×128 |
+| Batch Size | 32 |
+| Epochs | 5 |
+| Optimizer | Adam |
+| Loss | Sparse Categorical Crossentropy |
+| Trainable Params | ~263,562 (head only) |
+| Non-trainable Params | ~23.5M (frozen backbone) |
 
 ---
 
 ## 📊 Results
 
-### Performance Comparison with Paper
+### Performance (5 Epochs, Frozen Backbone)
 
-| Method | Accuracy | AUC | F1-Score |
+| Metric | Value |
+|---|---|
+| Test Accuracy | ~20% |
+| Overall F1-Score | ~0.16 |
+
+### Per-Class Classification Report
+
+| Class | Precision | Recall | F1-Score |
 |---|---|---|---|
-| ResNet50 — From Scratch | 84.1% | 87.9% | 82.3% |
-| DenseNet121 — From Scratch | 85.6% | 89.4% | 84.1% |
-| ResNet50 — Domain TL | 91.2% | 94.1% | 90.5% |
-| DenseNet121 — Domain TL | 92.4% | 95.8% | 91.7% |
-| ResNet50 — Paper (RWFTL) | 96.3% | 97.9% | 96.1% |
-| DenseNet121 — Paper (RWFTL) | **97.1%** | **98.5%** | **96.9%** |
-| **ResNet50 — Ours (RWFTL)** | *see notebook output* | *see notebook output* | *see notebook output* |
+| airplane | 0.21 | 0.09 | 0.13 |
+| automobile | 0.32 | 0.16 | 0.21 |
+| bird | 0.18 | 0.38 | 0.24 |
+| cat | 0.13 | 0.09 | 0.11 |
+| deer | 0.00 | 0.00 | 0.00 |
+| dog | 0.00 | 0.00 | 0.00 |
+| frog | 0.21 | 0.02 | 0.04 |
+| horse | 0.16 | 0.75 | 0.27 |
+| ship | 0.43 | 0.36 | 0.39 |
+| truck | 0.28 | 0.20 | 0.24 |
 
-> RWFTL = Real-World Feature Transfer Learning (ImageNet backbone applied to medical X-rays)
+### Comparison with Research Paper
 
-### Visualizations Produced
-- ✅ Training/Validation curves (Accuracy, Loss, AUC, Recall)
-- ✅ Confusion Matrix (counts + normalized)
-- ✅ ROC Curve with AUC score
-- ✅ Precision-Recall Curve
-- ✅ Per-class Precision, Recall, F1 bar charts
-- ✅ Feature maps from 3 ResNet50 layers (conv1, conv2_block3, conv4_block6)
-- ✅ Grad-CAM activation overlays on test X-rays
+| Parameter | Research Paper | Our Result |
+|---|---|---|
+| Accuracy | ~90–95% | ~20% |
+| Epochs | High | 5 only |
+| Fine-tuning | Yes | No (frozen) |
+| Dataset Size | Large | 10k subset |
+
+> **Why lower accuracy?** Only 5 epochs, fully frozen backbone, small subset (10k images), and 128×128 vs 224×224 native input size.
+
+### Suggested Improvements
+- Increase epochs to 20–50
+- Unfreeze top 20–30 ResNet50 layers for fine-tuning
+- Use full CIFAR-10 (50k training images)
+- Resize to 224×224
+- Add data augmentation
+- Try EfficientNetB0 for better accuracy
 
 ---
 
 ## ▶️ How to Run
 
-### Option 1: Google Colab (Recommended)
+### Google Colab (Recommended)
 
-1. Open the notebook in Colab:  
-   [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/)
+1. Open notebook in Colab
+2. Set runtime to **GPU** (T4)
+3. Run all cells — CIFAR-10 downloads automatically
 
-2. Set runtime to **GPU** (Runtime → Change runtime type → T4 GPU)
+```python
+# No manual download needed
+(x_train, y_train), (x_test, y_test) = tf.keras.datasets.cifar10.load_data()
+```
 
-3. Upload your `kaggle.json` API token via the Files panel
-
-4. Run cells top to bottom — the notebook will:
-   - Install dependencies
-   - Download the dataset from Kaggle
-   - Train Phase 1 (head only, ~10 epochs)
-   - Train Phase 2 (fine-tuning, ~20 epochs)
-   - Generate all plots and save checkpoints
-
-### Option 2: Local Setup
+### Local Setup
 
 ```bash
-# Clone the repository
-git clone https://github.com/YOUR_USERNAME/transfer-learning-pneumonia.git
-cd transfer-learning-pneumonia
-
-# Install dependencies
-pip install tensorflow matplotlib seaborn scikit-learn kaggle
-
-# Download dataset
-kaggle datasets download -d paultimothymooney/chest-xray-pneumonia
-unzip chest-xray-pneumonia.zip -d chest_xray/
-
-# Run notebook
-jupyter notebook Lab_Assignment_2_Transfer_Learning_Pneumonia.ipynb
+git clone https://github.com/YOUR_USERNAME/transfer-learning-resnet50.git
+cd transfer-learning-resnet50
+pip install tensorflow numpy matplotlib seaborn scikit-learn
+jupyter notebook Lab_Assignment_2_Transfer_Learning.ipynb
 ```
 
 ---
@@ -209,15 +178,22 @@ numpy
 matplotlib
 seaborn
 scikit-learn
-kaggle
 ```
 
-Install all at once:
-```bash
-pip install tensorflow numpy matplotlib seaborn scikit-learn kaggle
-```
+---
 
-**Hardware:** GPU recommended (Google Colab T4 is sufficient). CPU-only training will be very slow (~3–5× longer).
+## ✅ Submission Checklist
+
+| Item | Status |
+|---|---|
+| Research paper details | ✔ |
+| Code (Python Notebook) | ✔ |
+| Dataset description | ✔ |
+| Confusion matrix | ✔ |
+| Accuracy & Loss curves | ✔ |
+| Classification report | ✔ |
+| Paper comparison | ✔ |
+| GitHub Repository | [Insert Link] |
 
 ---
 
@@ -226,36 +202,27 @@ pip install tensorflow numpy matplotlib seaborn scikit-learn kaggle
 | Name | PRN | Role |
 |---|---|---|
 | **Nilesh Raju Sarule** | 202301070012 | Implementation, Training, Evaluation |
-| **Vedant Tarate** | 202301070134 | [Role] |
-| **Vaibhav Tajane** | 202301070008 | [Role] |
-| **Rohit Thorat** | 202402070041 | [Role] |
+| **Vedant Tarate** | 202301070134 | Research & Dataset Preparation |
+| **Vaibhav Tajane** | 202301070008 | Model Building & Analysis |
+| **Rohit Thorat** | 202402070041 | Evaluation & Report |
 
-**Course:** Embedded Edge AI  
+**Course:** Deep Learning Lab (MDM)  
 **Institution:** MIT Academy of Engineering (MITAOE), Alandi, Pune  
-**Guide:** [Professor Name]  
-**Submission Date:** April 2025
+**Date:** 31-03-2026
 
 ---
 
 ## 📚 References
 
-1. Gu, C. & Lee, M. (2024). *Deep Transfer Learning Using Real-World Image Features for Medical Image Classification.* Bioengineering (Basel), 11(4), 406. https://doi.org/10.3390/bioengineering11040406
-
-2. Kermany, D.S. et al. (2018). *Identifying Medical Diagnoses and Treatable Diseases by Image-Based Deep Learning.* Cell, 172(5), 1122–1131.
-
-3. He, K. et al. (2016). *Deep Residual Learning for Image Recognition.* CVPR 2016.
-
-4. Selvaraju, R.R. et al. (2017). *Grad-CAM: Visual Explanations from Deep Networks via Gradient-based Localization.* ICCV 2017.
+1. He, K. et al. (2016). *Deep Residual Learning for Image Recognition.* CVPR 2016.
+2. Krizhevsky, A. (2009). *Learning Multiple Layers of Features from Tiny Images.* University of Toronto.
+3. Keras Documentation: https://keras.io
 
 ---
 
-## 📜 License
+## 🖊️ Declaration
 
-This project is submitted for academic purposes under MIT Academy of Engineering guidelines.  
-The Chest X-Ray dataset is used under its original license (CC BY 4.0, Kermany et al. 2018).  
-The reference paper (Gu & Lee, 2024) is open access under CC BY 4.0.
+I, **Nilesh Raju Sarule** (PRN: 202301070012), confirm that the work submitted is my own, completed following academic integrity guidelines.
 
----
-
-> *"Real-world feature transfer learning demonstrates that general-purpose ImageNet-pretrained models can reliably generalize to medical image tasks, overcoming the accessibility limitations of domain-specific pretrained models."*  
-> — Gu & Lee, 2024
+**GitHub Repository Link:** [Insert GitHub Link]  
+**Signature:** Nilesh Raju Sarule
